@@ -8,6 +8,7 @@ license = { text = "MIT" }
 authors = [{ name = "Aloys Caleb Oth Bikaï" }]
 keywords = ["rag", "etl", "pgvector", "incremental-sync", "data-engineering"]
 dependencies = [
+    "pgvector>=0.3.6",
     "psycopg[binary,pool]>=3.2",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
