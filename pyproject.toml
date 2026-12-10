@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 docling = ["docling>=2.15"]
+gemini = ["google-genai>=1.0"]
 qdrant = ["qdrant-client>=1.13"]
 
 [project.scripts]
