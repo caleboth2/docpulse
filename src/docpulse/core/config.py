@@ -35,3 +35,22 @@ class Settings(BaseSettings):
         description="Taille des lots envoyés au modèle d'embedding",
     )
     allowed_extensions: tuple[str, ...] = (".pdf", ".docx", ".xlsx", ".csv", ".md")
+
+    enable_ocr: bool = Field(
+        default=False,
+        description="Active l'OCR pour les PDF scannés (désactivé par défaut pour limiter la RAM)",
+    )
+
+
+chunk_max_chars: int = Field(
+    default=1200,
+    ge=200,
+    le=16000,
+    description="Taille maximale d'un chunk en caractères (fil d'Ariane inclus)",
+)
+chunk_overlap_chars: int = Field(
+    default=150,
+    ge=0,
+    le=4000,
+    description="Chevauchement en caractères entre deux chunks consécutifs d'une même section",
+)
