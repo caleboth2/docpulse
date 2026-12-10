@@ -85,6 +85,31 @@ def test_pgvector_sink_satisfies_protocol_and_validates_embeddings() -> None:
         sink.upsert_document(item, [chunk_without_vec])
 
 
+def test_pgvector_sink_opens_connection_with_autocommit_true(monkeypatch) -> None:
+    captured_kwargs: dict[str, object] = {}
+
+    class DummyConn:
+        closed = False
+        autocommit = True
+
+        def close(self) -> None:
+            self.closed = True
+
+    def fake_connect(dsn: str, **kwargs: object) -> DummyConn:
+        captured_kwargs["dsn"] = dsn
+        captured_kwargs.update(kwargs)
+        return DummyConn()
+
+    monkeypatch.setattr("docpulse.sinks.pgvector.psycopg.connect", fake_connect)
+    monkeypatch.setattr("docpulse.sinks.pgvector.register_vector", lambda conn: None)
+
+    sink = PostgresPgvectorSink(database_url="postgresql://user:pass@localhost:5432/db")
+    with sink:
+        pass
+
+    assert captured_kwargs["autocommit"] is True
+
+
 def test_pgvector_sink_rolls_back_transaction_on_chunk_insert_failure() -> None:
     state = {"committed": False, "rolled_back": False}
 
@@ -156,7 +181,7 @@ def test_pgvector_sink_rolls_back_transaction_on_chunk_insert_failure() -> None:
 def test_sync_engine_three_runs_idempotence_and_quarantine(tmp_path: Path) -> None:
     (tmp_path / "guide.md").write_text("# Guide\nProcédure initiale.", encoding="utf-8")
     (tmp_path / "ventes.csv").write_text("mois,total\nJanvier,1000\n", encoding="utf-8")
-    (tmp_path / "vide.pdf").write_bytes(b"")  # Doit aller en quarantaine sans bloquer
+    (tmp_path / "vide.pdf").write_bytes(b"")
 
     sink = InMemoryVectorSink()
     engine = SyncEngine(
@@ -190,7 +215,8 @@ def test_sync_engine_three_runs_idempotence_and_quarantine(tmp_path: Path) -> No
 
     # RUN 3 : Modification de guide.md, suppression de ventes.csv, ajout de note.md
     (tmp_path / "guide.md").write_text(
-        "# Guide v2\nNouvelle procédure mise à jour.", encoding="utf-8"
+        "# Guide v2\nNouvelle procédure mise à jour.",
+        encoding="utf-8",
     )
     (tmp_path / "ventes.csv").unlink()
     (tmp_path / "note.md").write_text("# Note\nNouveau mémo.", encoding="utf-8")
@@ -199,7 +225,7 @@ def test_sync_engine_three_runs_idempotence_and_quarantine(tmp_path: Path) -> No
     assert run3.new == 1
     assert run3.modified == 1
     assert run3.deleted == 1
-    assert run3.unchanged == 1  # vide.pdf toujours inchangé en quarantaine
+    assert run3.unchanged == 1
     assert sink.documents["guide.md"].version == 2
     assert "ventes.csv" not in sink.documents
     assert "ventes.csv" not in sink.chunks_by_uri

@@ -1,0 +1,4 @@
+poste;categorie;montant_xaf;statut
+Serveurs PostgreSQL;Infrastructure;4800000;VALIDE
+Licences Securite;Cybersecurite;2500000;VALIDE
+Audit RAG;IA_Data;1900000;EN_COURS

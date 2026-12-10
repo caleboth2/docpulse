@@ -9,7 +9,20 @@ MIN_EMBEDDING_DIM = 64
 MAX_EMBEDDING_DIM = 4096
 MAX_HNSW_VECTOR_DIM = 2000
 
-DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parents[3] / "sql" / "001_init_schema.sql"
+
+def _resolve_default_schema_path() -> Path:
+    """Résout le chemin du fichier SQL en développement local ou en conteneur."""
+    candidates = [
+        Path(__file__).resolve().parents[3] / "sql" / "001_init_schema.sql",
+        Path.cwd() / "sql" / "001_init_schema.sql",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
+
+
+DEFAULT_SCHEMA_PATH = _resolve_default_schema_path()
 
 
 def validate_embedding_dim(embedding_dim: int) -> int:

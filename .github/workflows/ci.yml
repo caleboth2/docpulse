@@ -8,13 +8,14 @@ on:
 
 jobs:
   quality-and-tests:
+    name: Lint & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
       - name: Installer uv et Python
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        uses: astral-sh/setup-uv@v10.4.1
         with:
           enable-cache: true
 
@@ -26,5 +27,40 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
-      - name: Exécuter les tests unitaires (Pytest)
-        run: uv run pytest
+      - name: Exécuter les tests unitaires
+        run: uv run pytest -m "not integration"
+
+  integration-tests:
+    name: PostgreSQL + pgvector E2E Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: docpulse
+          POSTGRES_PASSWORD: docpulse
+          POSTGRES_DB: docpulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U docpulse -d docpulse"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer uv et Python
+        uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+
+      - name: Installer les dépendances verrouillées
+        run: uv sync --locked --all-groups
+
+      - name: Exécuter les tests d'intégration End-to-End
+        env:
+          DOCPULSE_TEST_DATABASE_URL: postgresql://docpulse:docpulse@localhost:5432/docpulse
+        run: uv run pytest -m integration

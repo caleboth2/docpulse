@@ -35,7 +35,7 @@ class PostgresPgvectorSink:
         self._conn: Any | None = None
 
     def _get_connection(self) -> Any:
-        """Ouvre ou réutilise la connexion PostgreSQL."""
+        """Ouvre ou réutilise la connexion PostgreSQL en mode autocommit=True."""
         if self._conn is not None and not getattr(self._conn, "closed", False):
             return self._conn
 
@@ -43,7 +43,9 @@ class PostgresPgvectorSink:
             if self._conn_factory is not None:
                 self._conn = self._conn_factory()
             else:
-                self._conn = psycopg.connect(self.database_url)
+                # autocommit=True évite qu'un SELECT ouvre une transaction implicite
+                # qui transformerait `with conn.transaction():` en simple SAVEPOINT.
+                self._conn = psycopg.connect(self.database_url, autocommit=True)
                 self._try_register_vector(self._conn)
             return self._conn
         except Exception as exc:
@@ -54,7 +56,8 @@ class PostgresPgvectorSink:
         try:
             register_vector(conn)
         except psycopg.ProgrammingError:
-            conn.rollback()
+            if not getattr(conn, "autocommit", False):
+                conn.rollback()
 
     def close(self) -> None:
         """Ferme proprement la connexion active si ouverte."""

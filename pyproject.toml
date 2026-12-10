@@ -23,6 +23,11 @@ qdrant = ["qdrant-client>=1.13"]
 [project.scripts]
 docpulse = "docpulse.cli.main:app"
 
+[project.urls]
+Homepage = "https://github.com/caleboth2/docpulse"
+Repository = "https://github.com/caleboth2/docpulse"
+Issues = "https://github.com/caleboth2/docpulse/issues"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
@@ -47,3 +52,6 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
+markers = [
+    "integration: tests d'intégration nécessitant une instance PostgreSQL + pgvector active",
+]
