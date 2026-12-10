@@ -213,3 +213,58 @@ class PostgresPgvectorSink:
                 cur.execute(delete_sql, (source_uri,))
         except Exception as exc:
             raise SinkError(f"Échec de suppression pour '{source_uri}' : {exc}") from exc
+
+    def get_index_stats(self) -> dict[str, Any]:
+        """Retourne les métriques globales du registre et le détail des quarantaines."""
+        conn = self._get_connection()
+        counts_sql = """
+            SELECT status, COUNT(*) AS total
+            FROM source_documents
+            GROUP BY status;
+        """
+        chunks_sql = "SELECT COUNT(*) AS total_chunks FROM document_chunks;"
+        quarantine_sql = """
+            SELECT source_uri, error_message, last_synced_at
+            FROM source_documents
+            WHERE status = 'QUARANTINED'
+            ORDER BY source_uri ASC;
+        """
+        try:
+            with conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(counts_sql)
+                by_status = {row["status"]: int(row["total"]) for row in cur.fetchall()}
+
+                cur.execute(chunks_sql)
+                chunk_row = cur.fetchone()
+                total_chunks = int(chunk_row["total_chunks"]) if chunk_row else 0
+
+                cur.execute(quarantine_sql)
+                quarantined_items = [
+                    {
+                        "source_uri": row["source_uri"],
+                        "error_message": row["error_message"] or "",
+                        "last_synced_at": row["last_synced_at"].isoformat(),
+                    }
+                    for row in cur.fetchall()
+                ]
+        except Exception as exc:
+            raise SinkError(f"Échec de lecture des statistiques d'index : {exc}") from exc
+
+        return {
+            "active": by_status.get("ACTIVE", 0),
+            "quarantined": by_status.get("QUARANTINED", 0),
+            "deleted": by_status.get("DELETED", 0),
+            "total_chunks": total_chunks,
+            "quarantined_items": quarantined_items,
+        }
+
+    def purge_quarantined(self) -> int:
+        """Supprime les entrées QUARANTINED pour forcer leur ré-évaluation au prochain sync."""
+        conn = self._get_connection()
+        purge_sql = "DELETE FROM source_documents WHERE status = 'QUARANTINED';"
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute(purge_sql)
+                return int(cur.rowcount or 0)
+        except Exception as exc:
+            raise SinkError(f"Échec de la purge de quarantaine : {exc}") from exc

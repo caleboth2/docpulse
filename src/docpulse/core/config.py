@@ -1,11 +1,14 @@
+"""Configuration globale du pipeline DocPulse pilotée par l'environnement."""
+
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Configuration globale du pipeline DocPulse pilotée par l'environnement."""
+    """Paramètres d'exécution configurables via variables d'environnement DOCPULSE_*."""
 
     model_config = SettingsConfigDict(
         env_prefix="DOCPULSE_",
@@ -34,23 +37,36 @@ class Settings(BaseSettings):
         le=512,
         description="Taille des lots envoyés au modèle d'embedding",
     )
-    allowed_extensions: tuple[str, ...] = (".pdf", ".docx", ".xlsx", ".csv", ".md")
-
+    chunk_max_chars: int = Field(
+        default=1200,
+        ge=200,
+        le=16000,
+        description="Taille maximale d'un chunk en caractères (fil d'Ariane inclus)",
+    )
+    chunk_overlap_chars: int = Field(
+        default=150,
+        ge=0,
+        le=4000,
+        description="Chevauchement en caractères entre deux chunks consécutifs",
+    )
     enable_ocr: bool = Field(
         default=False,
-        description="Active l'OCR pour les PDF scannés (désactivé par défaut pour limiter la RAM)",
+        description="Active l'OCR pour les PDF scannés (désactivé par défaut)",
     )
-
-
-chunk_max_chars: int = Field(
-    default=1200,
-    ge=200,
-    le=16000,
-    description="Taille maximale d'un chunk en caractères (fil d'Ariane inclus)",
-)
-chunk_overlap_chars: int = Field(
-    default=150,
-    ge=0,
-    le=4000,
-    description="Chevauchement en caractères entre deux chunks consécutifs d'une même section",
-)
+    embedder_provider: Literal["mock", "ollama", "gemini"] = Field(
+        default="mock",
+        description="Fournisseur d'embeddings actif (mock, ollama, gemini)",
+    )
+    ollama_base_url: str = Field(
+        default="http://localhost:11434",
+        description="URL du serveur Ollama local ou distant",
+    )
+    ollama_model: str = Field(
+        default="nomic-embed-text",
+        description="Modèle d'embedding utilisé avec Ollama",
+    )
+    gemini_model: str = Field(
+        default="gemini-embedding-001",
+        description="Modèle d'embedding utilisé avec l'API Google Gemini",
+    )
+    allowed_extensions: tuple[str, ...] = (".pdf", ".docx", ".xlsx", ".csv", ".md")
